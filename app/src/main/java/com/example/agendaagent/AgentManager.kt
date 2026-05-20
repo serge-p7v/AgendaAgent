@@ -5,26 +5,36 @@ import ai.koog.agents.core.agent.config.AIAgentConfig
 import ai.koog.agents.core.agent.singleRunStrategy
 import ai.koog.agents.core.annotation.ExperimentalAgentsApi
 import ai.koog.agents.core.tools.ToolRegistry
+import ai.koog.agents.ext.agent.reActStrategy
 import ai.koog.agents.longtermmemory.feature.LongTermMemory
-import ai.koog.agents.longtermmemory.model.MemoryRecord
 import ai.koog.agents.longtermmemory.retrieval.SimilaritySearchStrategy
-import ai.koog.agents.longtermmemory.storage.InMemoryRecordStorage
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.litert.LiteRTClientConfig
-import ai.koog.prompt.executor.clients.litert.LiteRTLLMClient
 import ai.koog.prompt.executor.clients.litert.LiteRTLLModels.Gemma4E2B
 import android.content.Context
 import ai.koog.agents.longtermmemory.retrieval.RephrasingQueryExtractor
+import ai.koog.agents.longtermmemory.retrieval.augmentation.UserPromptAugmenter
+import ai.koog.prompt.executor.clients.litert.LiteRTLLMClient
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
 import com.example.agendaagent.calendar.CalendarToolSet
+import com.example.agendaagent.focus.FocusToolSet
+import com.example.agendaagent.storage.InMemoryRecordStorage
+import com.example.agendaagent.storage.KotlinConfSchedule
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.ExperimentalTime
 
 private val logger = KotlinLogging.logger {}
 
-private const val SYSTEM_INSTRUCTION = """
-  You are an offline Android focus assistant.
+private const val SYSTEM_INSTRUCTION_AGENDA = """
+  You are an Android assistant.
+  
+  When user asks about sessions use the provided context.
+  If users asks to add sessions to a calendar use provided tools, do not ask for confirmation.
+  """
+
+private const val SYSTEM_INSTRUCTION_FOCUS = """
+  You are an Android assistant.
 
   When the user asks to focus, enter focus mode:
   - Use startFocusMode tool.
@@ -53,33 +63,10 @@ class AgentManager(private val context: Context) {
 
         val memoryRecordStorage = InMemoryRecordStorage()
         memoryRecordStorage.add(
-            listOf(
-                MemoryRecord(
-                    "May 21 2026, 10:15 – 11:00\n" +
-                            "\n" +
-                            "\n" +
-                            "Bootiful Kotlin\n" +
-                            "Introductory and overview\n" +
-                            "Backend\n" +
-                            "AI\n" +
-                            "\n" +
-                            "Josh Long\n" +
-                            "Josh Long\n" +
-                            "\n" +
-                            "Spring Developer Advocate\n" +
-                            "\n" +
-                            "Spring Boot marries Spring's flexibility with conventional, common sense defaults to make application development on the JVM not just fly, but pleasant!\n" +
-                            "\n" +
-                            "The framework is as clean as it gets, wouldn't it be nice if the language with which you wielded it matched its elegance?\n" +
-                            "\n" +
-                            "Kotlin, the productivity-focused language from our friends at JetBrains, takes up the productivity slack to make the experience leaner, cleaner and even more pleasant.\n" +
-                            "\n" +
-                            "The Spring and Kotlin teams have worked hard to make sure that Kotlin and Spring Boot are a first-class experience for all developers trying to get to production, faster and safer.\n" +
-                            "\n" +
-                            "Come for the Spring and stay for the Bootiful Kotlin.",
-                    "Bootiful Kotlin"
-                )
-            )
+            KotlinConfSchedule.DAY_ONE
+        )
+        memoryRecordStorage.add(
+            KotlinConfSchedule.DAY_TWO
         )
 
 
@@ -87,7 +74,7 @@ class AgentManager(private val context: Context) {
             prompt = prompt(
                 id = "prompt_id",
             ) {
-                system("You are helpful assistant")
+                system(SYSTEM_INSTRUCTION_AGENDA)
             },
             model = Gemma4E2B,
             maxAgentIterations = 100
@@ -101,6 +88,7 @@ class AgentManager(private val context: Context) {
         val agent = AIAgent(
             promptExecutor = MultiLLMPromptExecutor(client!!),
             strategy = singleRunStrategy(),
+//            strategy = reActStrategy(),
             agentConfig = aiAgentConfig,
             toolRegistry = toolRegistry
         ) {
@@ -109,6 +97,7 @@ class AgentManager(private val context: Context) {
                     storage = memoryRecordStorage
                     searchStrategy = SimilaritySearchStrategy()
                     queryExtractor = RephrasingQueryExtractor(client!!)
+                    promptAugmenter = UserPromptAugmenter()
                 }
             }
         }

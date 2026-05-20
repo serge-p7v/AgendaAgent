@@ -15,11 +15,13 @@ import java.util.TimeZone
 
 private const val MAX_CALENDAR_EVENTS = 50
 
-@LLMDescription("Tools for calendar")
+@LLMDescription("Tools for Android calendar")
 class CalendarToolSet internal constructor(
     private val gateway: CalendarGateway,
     private val logger: CalendarToolLogger = NoopCalendarToolLogger,
 ) : ToolSet {
+
+    private val currentCalendarId = 3L
 
     constructor(context: Context) : this(
         AndroidCalendarGateway(context.applicationContext),
@@ -27,24 +29,13 @@ class CalendarToolSet internal constructor(
     )
 
     @Tool
-    @LLMDescription("The id of a writable Android calendar")
-    fun getWritableCalendarId(): String {
-//        if (!hasPermission(Manifest.permission.READ_CALENDAR)) {
-//            return missingPermission(Manifest.permission.READ_CALENDAR)
-//        }
-
-        val calendars = sortedCalendars(gateway.listCalendars())
-
-        return writableCalendars(calendars).map { it.calendarId.toString() }.first()
-    }
-
-    @Tool
+    @LLMDescription("Find events in an Android calendar")
     fun findEvents(
         @LLMDescription("Range start as epoch milliseconds string or ISO-8601 date-time.") startTime: String,
         @LLMDescription("Range end as epoch milliseconds string or ISO-8601 date-time.") endTime: String,
 //        @LLMDescription("Optional calendarId from listCalendars. Leave empty to search all visible synced calendars.") calendarId: String = "",
     ): String = runCalendarOperation("calendar.findEvents") {
-        val calendarId = "2"
+        val calendarId = currentCalendarId.toString()
 
         if (!hasPermission(Manifest.permission.READ_CALENDAR)) {
             return@runCalendarOperation missingPermission(Manifest.permission.READ_CALENDAR)
@@ -97,8 +88,8 @@ class CalendarToolSet internal constructor(
     }
 
 
-    @Tool//(description = "Create an event in a visible synced writable Android calendar. Optionally add an alert reminder.")
-    @LLMDescription("Create an event in a visible synced writable Android calendar. Optionally add an alert reminder.")
+    @Tool
+    @LLMDescription("Create an event in an Android calendar")
     fun createEvent(
         @LLMDescription("Event title.") title: String,
         @LLMDescription("Event start as epoch milliseconds string or ISO-8601 date-time.") startTime: String,
@@ -107,7 +98,7 @@ class CalendarToolSet internal constructor(
 //        @LLMDescription("Reminder minutes before start. Use -1 for no reminder.") reminderMinutes: Int = -1,
     ): String = runCalendarOperation("calendar.createEvent") {
         //fixme:
-        val calendarId = "2"
+        val calendarId = currentCalendarId.toString()
         val reminderMinutes = 10
 
         if (!hasPermission(Manifest.permission.WRITE_CALENDAR)) {
@@ -222,7 +213,8 @@ class CalendarToolSet internal constructor(
         }
     }
 
-    @Tool("Delete an Android calendar event by event id.")
+    @Tool
+    @LLMDescription("Delete an Android calendar event by event id.")
     fun deleteEvent(
         @LLMDescription("Event id returned by findEvents or createEvent.") eventId: String,
     ): String = runCalendarOperation("calendar.deleteEvent") {
