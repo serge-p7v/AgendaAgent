@@ -3,23 +3,21 @@ package com.example.agendaagent
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
 import ai.koog.agents.core.agent.singleRunStrategy
-import ai.koog.agents.core.annotation.ExperimentalAgentsApi
 import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.agents.ext.agent.reActStrategy
 import ai.koog.agents.longtermmemory.feature.LongTermMemory
-import ai.koog.agents.longtermmemory.retrieval.SimilaritySearchStrategy
 import ai.koog.prompt.dsl.prompt
+import android.content.Context
+import com.example.agendaagent.retrieval.RephrasingQueryProvider
+import ai.koog.agents.longtermmemory.retrieval.augmentation.UserPromptAugmenter
+import ai.koog.agents.longtermmemory.retrieval.search.SimilaritySearchStrategy
+import ai.koog.agents.longtermmemory.storage.InMemoryRecordStorage
 import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.litert.LiteRTClientConfig
-import ai.koog.prompt.executor.clients.litert.LiteRTLLModels.Gemma4E2B
-import android.content.Context
-import ai.koog.agents.longtermmemory.retrieval.RephrasingQueryExtractor
-import ai.koog.agents.longtermmemory.retrieval.augmentation.UserPromptAugmenter
 import ai.koog.prompt.executor.clients.litert.LiteRTLLMClient
+import ai.koog.prompt.executor.clients.litert.LiteRTLLModels.Gemma4E2B
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
 import com.example.agendaagent.calendar.CalendarToolSet
-import com.example.agendaagent.focus.FocusToolSet
-import com.example.agendaagent.storage.InMemoryRecordStorage
 import com.example.agendaagent.storage.KotlinConfSchedule
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.ExperimentalTime
@@ -58,7 +56,6 @@ class AgentManager(private val context: Context) {
         client = LiteRTLLMClient(config)
     }
 
-    @OptIn(ExperimentalTime::class, ExperimentalAgentsApi::class)
     suspend fun reply(prompt: String): String {
 
         val memoryRecordStorage = InMemoryRecordStorage()
@@ -75,6 +72,7 @@ class AgentManager(private val context: Context) {
                 id = "prompt_id",
             ) {
                 system(SYSTEM_INSTRUCTION_AGENDA)
+//                system(SYSTEM_INSTRUCTION_FOCUS)
             },
             model = Gemma4E2B,
             maxAgentIterations = 100
@@ -96,13 +94,13 @@ class AgentManager(private val context: Context) {
                 retrieval {
                     storage = memoryRecordStorage
                     searchStrategy = SimilaritySearchStrategy()
-                    queryExtractor = RephrasingQueryExtractor(client!!)
+                    searchQueryProvider = RephrasingQueryProvider(client!!)
                     promptAugmenter = UserPromptAugmenter()
                 }
             }
         }
 
-        return agent.run(prompt)
+        return agent.run(agentInput = prompt)
     }
 
     fun close() {

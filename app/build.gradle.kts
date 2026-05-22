@@ -65,6 +65,9 @@ dependencies {
 
 
     implementation(libs.koog.agents)
+    implementation(libs.koog.utils)
+    implementation(libs.koog.litert)
+    implementation(libs.koog.ltm)
     implementation(libs.litertlm.android)
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
 
